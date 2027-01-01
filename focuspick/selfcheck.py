@@ -83,6 +83,16 @@ def check(app, ui, paths=()):
         wait(lambda: ui.comparing and ui.compare.right.view.surface)
         ui.actual_btn.click()
         expect(ui.compare.left.view.z == ui.compare.right.view.z == 1)
+        other = ui.compare.right.view.surface
+        for widget in (ui, ui.list, ui.compare.right.view):
+            QTest.keyPress(widget, Qt.Key_B)
+            expect(ui.compare.right.view.surface is ui.compare.left.view.surface)
+            QTest.keyRelease(widget, Qt.Key_B)
+            expect(ui.compare.right.view.surface is other)
+        QTest.mousePress(ui.peek_btn, Qt.LeftButton)
+        expect(ui.compare.right.view.surface is ui.compare.left.view.surface)
+        QTest.mouseRelease(ui.peek_btn, Qt.LeftButton)
+        expect(ui.compare.right.view.surface is other)
         ui.full_btn.click()
         wait(ranked)
         stage = 15

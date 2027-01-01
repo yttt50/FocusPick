@@ -150,17 +150,46 @@ class Comparison(QWidget):
         h.addWidget(self.right, 1)
         v.addLayout(h, 1)
         self.chart = Curve()
+        self.backup = None
+        self.mtf = False
         v.addWidget(self.chart)
         self.left.view.navigated.connect(self.right.view.sync)
         self.right.view.navigated.connect(self.left.view.sync)
 
     def reset(self):
+        self.backup = None
         for pane in (self.left, self.right):
             pane.view.clear()
             pane.result = None
         self.chart.plot([])
 
+    def peek(self, pressed):
+        """Show the leader at the candidate's exact screen position only while held."""
+        if pressed:
+            if self.backup or not self.left.view.surface or not self.right.view.surface:
+                return
+            self.backup = (self.right.result, self.right.view.surface)
+            candidate = self.left.result
+            surface = self.left.view.surface
+        elif self.backup:
+            candidate, surface = self.backup
+            self.backup = None
+        else:
+            return
+        self.right.caption(candidate, self.mtf)
+        if pressed:
+            self.right.position.setText("第一名")
+            self.right.elide()
+        self.right.view.load(surface, keep=True)
+        if self.mtf:
+            series = [self.left.result.reading]
+            if not pressed:
+                series.append(candidate.reading)
+            self.chart.plot(series)
+
     def display(self, left, right, mtf, reset):
+        self.mtf = mtf
+        self.backup = None
         nav = self.left.view.z, self.left.view.center
         for pane, (r, s) in zip((self.left, self.right), (left, right)):
             pane.caption(r, mtf)

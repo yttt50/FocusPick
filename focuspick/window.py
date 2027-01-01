@@ -7,7 +7,7 @@ import subprocess
 import time
 from dataclasses import replace
 
-from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QPoint, QPointF, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QDesktopServices,
     QImage,
@@ -107,7 +107,8 @@ class MainWindow(QMainWindow):
         self.pending_demo = False
         self.pending_command = None
         self.copying = False
-        self.last_dir = ""
+        self.last_dir = QStandardPaths.writableLocation(QStandardPaths.PicturesLocation)
+        self.last_destination = ""
         self.anchor_label = ""
         self.shortcuts = []
         self.started = 0.0
@@ -219,9 +220,17 @@ class MainWindow(QMainWindow):
         h.addSpacing(8)
         self.all_btn = button("全图", None, "muted", "比较完整画面   Ctrl+A", 31)
         self.exact_btn = button("精确选框", None, "muted", "输入选框位置和尺寸   R", 31)
+        self.peek_btn = button(
+            "按住看第一名",
+            None,
+            "soft",
+            "按住鼠标或 B 键，在右侧显示第一名。松开返回候选照片。",
+            31,
+        )
         self.erase = button("", "refresh", "muted", "清除选框，重新开始   Esc", 31, 31)
         h.addWidget(self.all_btn)
         h.addWidget(self.exact_btn)
+        h.addWidget(self.peek_btn)
         h.addWidget(self.erase)
         h.addStretch(1)
         self.out_btn = button("", "minus", "muted", "缩小   −", 31, 29)
@@ -341,6 +350,9 @@ class MainWindow(QMainWindow):
         self.erase.clicked.connect(self.reset_region)
         self.all_btn.clicked.connect(self.all_pixels)
         self.exact_btn.clicked.connect(self.exact_box)
+        self.peek_btn.pressed.connect(lambda: self.compare.peek(True))
+        self.peek_btn.released.connect(lambda: self.compare.peek(False))
+        self.list.installEventFilter(self)
         self.out_btn.clicked.connect(lambda: self.view.set_zoom(self.view.zoom() / 1.28))
         self.in_btn.clicked.connect(lambda: self.view.set_zoom(self.view.zoom() * 1.28))
         self.actual_btn.clicked.connect(lambda: self.view.set_zoom(1.0))
@@ -391,8 +403,29 @@ class MainWindow(QMainWindow):
     def view(self):
         return self.compare.left.view if self.comparing else self.photo
 
+    def eventFilter(self, watched, event):
+        if self.comparing and event.type() in (QEvent.KeyPress, QEvent.KeyRelease):
+            if event.key() == Qt.Key_B and not event.modifiers():
+                if not event.isAutoRepeat():
+                    self.compare.peek(event.type() == QEvent.KeyPress)
+                return True
+        return super().eventFilter(watched, event)
+
+    def changeEvent(self, e):
+        if (
+            e.type() == QEvent.ActivationChange
+            and not self.isActiveWindow()
+            and hasattr(self, "compare")
+        ):
+            self.compare.peek(False)
+            self.photo.space = False
+        super().changeEvent(e)
+
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Space and not e.isAutoRepeat():
+        if self.comparing and e.key() == Qt.Key_B and not e.modifiers():
+            if not e.isAutoRepeat():
+                self.compare.peek(True)
+        elif e.key() == Qt.Key_Space and not e.isAutoRepeat():
             self.photo.space = True
             if self.photo.surface:
                 self.photo.setCursor(Qt.OpenHandCursor)
@@ -402,7 +435,10 @@ class MainWindow(QMainWindow):
             super().keyPressEvent(e)
 
     def keyReleaseEvent(self, e):
-        if e.key() == Qt.Key_Space and not e.isAutoRepeat():
+        if self.comparing and e.key() == Qt.Key_B:
+            if not e.isAutoRepeat():
+                self.compare.peek(False)
+        elif e.key() == Qt.Key_Space and not e.isAutoRepeat():
             self.photo.space = False
             self.photo.setCursor(Qt.CrossCursor)
         else:
@@ -418,6 +454,7 @@ class MainWindow(QMainWindow):
         self.demo_badge.setVisible(self.demo and width >= 1020)
         self.all_btn.setVisible(width >= 920 and not self.comparing)
         self.exact_btn.setVisible(width >= 1015 and not self.comparing)
+        self.peek_btn.setVisible(self.comparing)
         self.file_size.setVisible(width >= 950 and not self.comparing)
         self.header.setFixedHeight(58 if self.height() < 700 else 66)
 
@@ -451,6 +488,7 @@ class MainWindow(QMainWindow):
     def _area_label(self, box):
         if self.comparing:
             self.region_label.setText("同步缩放")
+            self.region_label.setToolTip("两侧可同步缩放、拖动，按住 B 临时查看第一名")
         elif box:
             self.region_label.setText(f"选区  {box.w} × {box.h} px")
             self.region_label.setToolTip(f"左上角 ({box.x}, {box.y})   ·   {box.w} × {box.h} px")
@@ -464,7 +502,9 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "filename"):
             return
         key = self.focus
-        title = "在列表中选一张照片与第一名比较" if self.comparing else (name(key) if key else "")
+        title = (
+            "按住 B 在右侧查看第一名，松开恢复" if self.comparing else (name(key) if key else "")
+        )
         if key and not self.comparing and self.rank:
             result = self.rank.by_key.get(key)
             if result and result.rank and self.rank.best:
@@ -694,6 +734,7 @@ class MainWindow(QMainWindow):
                 return
             if self.demo:
                 self._home()
+            self.last_dir = os.path.dirname(files[0])
             self.ingest(files)
             if skipped:
                 self.tell(f"已略过 {skipped} 个无法导入的项目")
@@ -1115,6 +1156,7 @@ class MainWindow(QMainWindow):
         if not other or other is first or not other.ok:
             other = ranking.valid[1]
         reset = not self.comparing
+        self.compare.peek(False)
         self.comparing = True
         self.jobs.cancel("view")
         self.curve.hide()
@@ -1314,7 +1356,9 @@ class MainWindow(QMainWindow):
             return
         result = self.rank.by_key.get(key) if self.rank else Result(key)
         dest = QFileDialog.getExistingDirectory(
-            self, "复制 " + name(key) + " 到文件夹（重名自动编号）", os.path.dirname(key)
+            self,
+            "复制 " + name(key) + " 到文件夹（重名自动编号）",
+            self.last_destination or os.path.dirname(key),
         )
         if not dest:
             return
@@ -1323,6 +1367,7 @@ class MainWindow(QMainWindow):
 
         def ok(path):
             self.copying = False
+            self.last_destination = os.path.dirname(path)
             self.controls()
             self.tell("原片已复制到  " + str(path), 5500)
 
