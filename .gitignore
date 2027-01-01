@@ -52,3 +52,6 @@ exports/
 *.[rR][wW]2
 *.[rR][aA][wW]
 !assets/birds.jpg
+!docs/screens/rank.jpg
+!docs/screens/compare.jpg
+!docs/screens/mtf.jpg
