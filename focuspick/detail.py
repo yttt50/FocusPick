@@ -22,6 +22,7 @@ class Reading:
     note: str = ""
     angle: float | None = None
     curve: tuple[float, ...] = ()
+    brightness: float | None = None
 
 
 def _gk(sigma, radius):
@@ -146,14 +147,17 @@ def detail(rgb: np.ndarray, check: Callable[[], None] | None = None) -> Reading:
         or (noise > 3 and contrast < 0.5 * noise)
     ):
         raise InvalidRegion("选区缺少有效纹理")
-    # The soft floor preserves sensitivity when defocus itself reduces contrast.
-    # Ratios compare fine and coarse structure while limiting the effect of exposure.
-    scale = (contrast + 5.0) ** 0.82 * 40.0**0.18
+    # A common intensity gain multiplies all gradients, bands and contrast by
+    # the same factor. Scale the regularizers by the low-pass RMS brightness so
+    # that the score is invariant to that gain above the dark-patch floor.
+    # Keep some contrast sensitivity: defocus also flattens local contrast.
+    gain = max(0.125, sqrt(max(0.0, base2)) / 128.0)
+    scale = (contrast + 5.0 * gain) ** 0.82 * (40.0 * gain) ** 0.18
     edge = (0.70 * fine + 0.30 * mid) / scale
     band = (0.72 * hi + 0.28 * lo) / scale
-    ratio = np.clip((fine + 0.08) / (mid + 0.08), 0.85, 4.0)
+    ratio = np.clip((fine + 0.08 * gain) / (mid + 0.08 * gain), 0.85, 4.0)
     strength = 100 * (edge**0.62) * (band**0.38) * (ratio**0.18)
-    strength /= 1 + 0.42 * (noise / (contrast + 4.0)) ** 1.45
+    strength /= 1 + 0.42 * (noise / (contrast + 4.0 * gain)) ** 1.45
     # Regular sine/line targets have a bounded response with low kurtosis.
     # Do not mistake their dense, non-Gaussian texture for random grain.
     diffuse *= float(np.clip((kurtosis - 2.3) / 0.6, 0.0, 1.0))
@@ -165,4 +169,4 @@ def detail(rgb: np.ndarray, check: Callable[[], None] | None = None) -> Reading:
         messages.append("高噪声或细密纹理")
     if min(w, h) < 36:
         messages.append("选区偏小")
-    return Reading(float(strength), noise, contrast, "，".join(messages))
+    return Reading(float(strength), noise, contrast, "，".join(messages), brightness=float(mu))

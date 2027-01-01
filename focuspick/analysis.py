@@ -84,6 +84,16 @@ class Ranking:
         return self.best is not None and self.gap < 3.0
 
     @property
+    def brightness_differs(self):
+        if not self.best:
+            return False
+        a, b = (v.reading.brightness for v in self.valid[:2])
+        if a is None or b is None:
+            return False
+        # Avoid a relative warning for small changes in dark shadows.
+        return abs(a - b) >= max(16.0, 0.25 * min(a, b))
+
+    @property
     def skipped(self):
         return len(self.results) - len(self.valid)
 

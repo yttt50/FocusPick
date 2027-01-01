@@ -645,6 +645,8 @@ class MainWindow(QMainWindow):
             body = r.best.notes + "，建议放大核对。"
         if r.close:
             body = "分差较小，建议并排放大后再决定。"
+        if r.brightness_differs:
+            body = "前两张选区明暗差异较大，建议放大复核。"
         if self.demo and not r.request.mtf and not r.close:
             body = "试着改框另一只鸟的眼睛，看看哪张会排到第一。"
         if r.skipped:
@@ -657,7 +659,7 @@ class MainWindow(QMainWindow):
             skipped + body,
             "对比前两名",
             self.top_two,
-            AMBER if r.close or r.skipped else INK,
+            AMBER if r.close or r.skipped or r.brightness_differs else INK,
         )
 
     def _home(self):

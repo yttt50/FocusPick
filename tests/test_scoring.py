@@ -68,6 +68,29 @@ def test_noise_exposure_and_motion(cache):
     assert a > detail(cv.blur(src, (5, 1))).value
 
 
+@pytest.mark.parametrize("gain", [0.55, 0.75, 0.85])
+def test_near_focus_with_brightness_change(cache, gain):
+    pixels = Box(*DEMO_RECT).crop(cache.load(DEMO[3]).rgb)
+    dimmer = np.rint(pixels * gain).astype("uint8")
+    soft = np.rint(cv.GaussianBlur(pixels.astype("float32"), (0, 0), 0.4)).astype("uint8")
+    measured = detail(dimmer).value
+    assert measured == pytest.approx(detail(pixels).value, rel=0.01)
+    assert measured > detail(soft).value
+
+
+@pytest.mark.parametrize("gain, warn", [(0.65, True), (0.85, False)])
+def test_compare_exposure(tmp_path, cache, gain, warn):
+    pixels = cache.load(DEMO[3]).rgb.astype("float32")
+    names = (str(tmp_path / "soft.png"), str(tmp_path / "sharp.png"))
+    Image.fromarray(np.rint(cv.GaussianBlur(pixels, (0, 0), 0.4)).astype("uint8")).save(names[0])
+    Image.fromarray(np.rint(pixels * gain).astype("uint8")).save(names[1])
+    for ref in names:
+        req = replace(demo_request(), keys=names, reference=ref, version=stamp(ref))
+        result = analyze(req, cache)
+        assert result.best.key == names[1]
+        assert result.brightness_differs is warn
+
+
 @pytest.mark.parametrize("delta", [(-39, 42), (58, -41), (82, 11), (-8, 0), (0, 0)])
 def test_registration(cache, delta):
     src = cache.load(DEMO[3]).rgb
