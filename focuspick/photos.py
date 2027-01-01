@@ -15,6 +15,8 @@ import numpy as np
 import pi_heif
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .jpeg import JPEG_EXTENSIONS, read_window
+
 pi_heif.register_heif_opener(thumbnails=False)
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "assets"
@@ -243,10 +245,15 @@ class Frame:
     key: str
     rgb: np.ndarray
     version: tuple[int, int]
+    source_size: tuple[int, int] | None = None
+    origin: tuple[int, int] = (0, 0)
 
     @property
     def size(self):
-        return self.rgb.shape[1::-1]
+        return self.source_size or self.rgb.shape[1::-1]
+
+    def local(self, box):
+        return box.shift(-self.origin[0], -self.origin[1])
 
 
 class PhotoCache:
@@ -292,6 +299,25 @@ class PhotoCache:
                     while sum(f.rgb.nbytes for f in self.items.values()) > self.limit:
                         self.items.popitem(last=False)
             return v
+
+    def sample(self, key, select):
+        """Read an analysis window, without storing a partial frame in the full-frame cache."""
+        if key in DEMO or Path(key).suffix.lower() not in JPEG_EXTENSIONS:
+            return self.load(key)
+        version = stamp(key)
+        cached = self.cached(key, version)
+        if cached:
+            return cached
+        with self.decoding:
+            try:
+                result = read_window(key, select, _check)
+            except (OSError, ValueError, TypeError, RuntimeError):
+                result = None
+            if result is not None:
+                if stamp(key) != version:
+                    raise PhotoError("读取时文件已改变，请重试")
+                return Frame(key, result[0], version, result[1], result[2])
+        return self.load(key)
 
     def thumbnail(self, key):
         hit = self.cached(key, stamp(key))

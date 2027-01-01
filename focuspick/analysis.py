@@ -9,7 +9,7 @@ from typing import Callable
 import cv2 as cv
 import numpy as np
 
-from .align import Box, Match, RegionMatcher
+from .align import Box, Match, RegionMatcher, search_window
 from .detail import InvalidRegion, Reading, detail
 from .mtf import slanted_edge
 from .photos import Frame, PhotoCache, PhotoError, error_text, reduced, stamp
@@ -38,6 +38,7 @@ class Result:
     match: Match | None = None
     reading: Reading | None = None
     thumb: np.ndarray | None = None
+    patch: np.ndarray | None = None
     notes: str = ""
     error: str = ""
     rank: int = 0
@@ -115,7 +116,16 @@ class Analyzer:
             RegionMatcher(reference.rgb, req.area) if req.align and reference is not None else None
         )
 
-    def measure(self, frame: Frame, check=None) -> Result:
+    def window(self, key, size):
+        req = self.req
+        area = req.manual.get(key) or req.area.scale(req.size, size)
+        if not area.valid(size):
+            return None
+        if req.align and key not in req.manual and key != req.reference:
+            return search_window(size, area)
+        return area
+
+    def measure(self, frame: Frame, check=None, patch_limit=0) -> Result:
         r = Result(frame.key, frame.size, frame.version)
         req = self.req
         notes = []
@@ -137,10 +147,13 @@ class Analyzer:
             elif req.align and frame.key != req.reference:
                 if self.matcher is None:
                     raise InvalidRegion("缺少框选基准")
-                r.match = self.matcher.match(frame.rgb, base)
+                match = self.matcher.match(frame.rgb, frame.local(base), frame.size)
+                r.match = replace(match, box=match.box.shift(*frame.origin))
             else:
                 r.match = Match(base)
-            region = r.box.crop(frame.rgb)
+            region = frame.local(r.box).crop(frame.rgb)
+            if region.shape[1::-1] != (r.box.w, r.box.h):
+                raise InvalidRegion("读取选区不完整")
             r.thumb = reduced(region)
             if r.match.failure:
                 raise InvalidRegion(r.match.failure)
@@ -148,6 +161,8 @@ class Analyzer:
                 notes.append(r.match.note)
             if check:
                 check()
+            if region.nbytes <= patch_limit:
+                r.patch = r.thumb if r.thumb.shape == region.shape else region.copy()
             if frame.size != req.size:
                 notes.append("已匹配参考分辨率")
                 if region.shape[1::-1] != (req.area.w, req.area.h):
@@ -189,6 +204,7 @@ def analyze(
         anchor = cache.load(request.reference)
     engine = Analyzer(request, anchor)
     results = []
+    patch_budget = 48 * 1024 * 1024
     for idx, key in enumerate(request.keys):
         check_run()
         prior = previous.by_key.get(key) if previous else None
@@ -204,16 +220,22 @@ def analyze(
                 if anchor is None and request.align and key not in request.manual:
                     anchor = cache.load(request.reference)
                     engine = Analyzer(request, anchor)
-                item = (
-                    anchor if anchor is not None and key == request.reference else cache.load(key)
-                )
+                if anchor is not None and key == request.reference:
+                    item = anchor
+                else:
+                    item = cache.sample(key, lambda size, k=key: engine.window(k, size))
                 check_run()
-                row = engine.measure(item, check_run)
+                row = engine.measure(item, check_run, min(2 * 1024 * 1024, patch_budget))
                 del item
         except Canceled:
             raise
         except Exception as exc:
             row = Result(key, error=error_text(exc))
+        if row.patch is not None:
+            if row.ok and row.patch.nbytes <= patch_budget:
+                patch_budget -= row.patch.nbytes
+            else:
+                row.patch = None
         results.append(row)
         if progress:
             progress(idx + 1, len(request.keys), row)

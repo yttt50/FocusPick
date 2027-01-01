@@ -38,6 +38,7 @@ from .photos import (
     DEMO,
     DEMO_RECT,
     FILTER,
+    Frame,
     PhotoCache,
     PhotoError,
     discover,
@@ -779,7 +780,12 @@ class MainWindow(QMainWindow):
                     thumb = QImage()
                 ticket.report(k, thumb)
 
-        self.jobs.start("thumbnail", run, progress=self.model.set_thumb)
+        self.jobs.start(
+            "thumbnail",
+            run,
+            done=lambda _: self.list.timer.start(60),
+            progress=self.model.set_thumb,
+        )
 
     def warn(self, error):
         self.tell(
@@ -1182,8 +1188,12 @@ class MainWindow(QMainWindow):
                     raise PhotoError("原图已改变，请按 F5 重新分析")
                 if r is first and left and left.key == r.key and left.version == r.version:
                     return r, left
-                frame = self.cache.load(r.key)
-                return r, Surface.build(frame, r.box)
+                if r.patch is not None:
+                    return r, Surface.build(Frame(r.key, r.patch, r.version))
+                frame = self.cache.sample(r.key, lambda size: r.box)
+                if frame.version != r.version:
+                    raise PhotoError("原图已改变，请按 F5 重新分析")
+                return r, Surface.build(frame, frame.local(r.box))
 
             return get_patch(first), get_patch(other)
 

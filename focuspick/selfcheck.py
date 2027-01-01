@@ -96,6 +96,11 @@ def check(app, ui, paths=()):
         ui.full_btn.click()
         wait(ranked)
         stage = 15
+        if getattr(sys, "frozen", False):
+            notice = (Path(__file__).resolve().parents[1] / "NOTICE.txt").read_text(
+                encoding="utf-8"
+            )
+            expect("Morffew" in notice and "GNU LESSER GENERAL PUBLIC LICENSE" in notice)
         coord = Coordinates(ui, ui.photo.surface.size, ui.photo.box, 16)
         expect(coord.ok.isEnabled() and coord.box() == ui.photo.box)
         coord.fields[0].setValue(coord.fields[0].maximum())
@@ -125,6 +130,17 @@ def check(app, ui, paths=()):
                 rows = list(csv.reader(f))
             expect(len(rows) == 4 and rows[1][1] == Path(win.key).name)
             ui._home()
+            stage = 20
+            sample = str(tmp / "竖拍 90.jpg")
+            exif = Image.Exif()
+            exif[274] = 6
+            Image.fromarray(ui.cache.load(DEMO[0]).rgb).save(sample, quality=92, exif=exif)
+            area = Box(315, 215, 179, 217)
+            crop = ui.cache.sample(sample, lambda size: area)
+            normal = ui.cache.load(sample)
+            expect(crop.source_size == normal.size == (1024, 1280))
+            expect((crop.rgb == area.crop(normal.rgb)).all())
+            ui.cache.clear()
         if paths:
             stage = 18
             files, skipped = discover(paths)

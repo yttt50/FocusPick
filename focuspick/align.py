@@ -68,6 +68,19 @@ def _blur(a, sigma):
     return cv.GaussianBlur(a, (0, 0), sigma)
 
 
+def search_radii(size):
+    return tuple(min(768, max(24, round(side * 0.085))) for side in size)
+
+
+def search_window(size, box):
+    """Leave room for the coarse search and the fine search at either extreme."""
+    rx, ry = search_radii(size)
+    pad = 4 + max(size) // 125
+    x0, y0 = max(0, box.x - rx - pad), max(0, box.y - ry - pad)
+    x1, y1 = min(size[0], box.right + rx + pad), min(size[1], box.bottom + ry + pad)
+    return Box(x0, y0, x1 - x0, y1 - y0)
+
+
 class RegionMatcher:
     def __init__(self, image, box: Box):
         self.size = image.shape[1::-1]
@@ -80,13 +93,13 @@ class RegionMatcher:
             s = min(1.0, 760 / max(box.w, box.h))
             self.grey = _grey(box.crop(image), max(8, round(box.w * s)), max(8, round(box.h * s)))
 
-    def match(self, rgb, nominal: Box) -> Match:
+    def match(self, rgb, nominal: Box, full_size=None) -> Match:
         if self.whole:
             return Match(nominal)
         ih, iw = rgb.shape[:2]
         base = nominal
         w, h = base.w, base.h
-        rx, ry = (min(768, max(24, round(side * 0.085))) for side in (iw, ih))
+        rx, ry = search_radii(full_size or (iw, ih))
         x0, y0 = max(0, base.x - rx), max(0, base.y - ry)
         x1, y1 = min(iw, base.right + rx), min(ih, base.bottom + ry)
         if x1 - x0 == w and y1 - y0 == h:
