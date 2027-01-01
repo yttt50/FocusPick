@@ -1368,7 +1368,9 @@ class MainWindow(QMainWindow):
     def show_help(self):
         from .help import Help
 
-        Help(self).exec()
+        dialog = Help(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def closeEvent(self, e):
         self.debounce.stop()

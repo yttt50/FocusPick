@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from PySide6.QtWidgets import QDialog, QTextBrowser
 
 from . import VERSION
@@ -34,7 +36,7 @@ small {color: #AAB1BA; font-size: 12px;}
 <p><small>示例原图 “Merops pair – Hungary” © Andy Morffew，CC BY 2.0。取自 Wikimedia Commons，同一原图在内存中模拟局部失焦和平移。<br>
 commons.wikimedia.org/wiki/File:Merops_pair_-_Hungary_(54081123474).jpg<br>
 creativecommons.org/licenses/by/2.0/</small></p>
-<p><small>本软件使用 Qt / PySide6、NumPy、OpenCV、Pillow、pi-heif 和 rawpy / LibRaw。随附源码包中有第三方组件版本及许可说明。</small></p>
+<p><small>本软件使用 Qt / PySide6、NumPy、OpenCV、Pillow、pi-heif 和 rawpy / LibRaw。点击下方「第三方许可」查看来源与许可。</small></p>
 """
 
 
@@ -57,8 +59,41 @@ class Help(QDialog):
         self.body.setHtml(TEXT)
         layout.addWidget(self.body, 1)
         bottom = row()
+        self.license_button = button("第三方许可", None, "soft", width=110)
+        self.license_button.clicked.connect(self.licenses)
+        bottom.addWidget(self.license_button)
         bottom.addStretch()
         ok = button("关闭", None, "primary", width=88)
         ok.clicked.connect(self.accept)
         bottom.addWidget(ok)
         layout.addLayout(bottom)
+
+    def licenses(self):
+        root = Path(__file__).resolve().parent.parent
+        path = next(
+            (
+                p
+                for p in (
+                    root / "NOTICE.txt",
+                    root / "build" / "generated" / "NOTICE.txt",
+                    root / "THIRD_PARTY.md",
+                )
+                if p.is_file()
+            ),
+            None,
+        )
+        dialog = QDialog(self)
+        dialog.setWindowTitle("第三方许可 · FocusPick")
+        dialog.resize(self.size())
+        layout = column(dialog, 12, (18, 18, 18, 18))
+        view = QTextBrowser()
+        view.setFont(font(13))
+        view.setPlainText(
+            path.read_text(encoding="utf-8") if path else "请参阅源码中的 THIRD_PARTY.md。"
+        )
+        layout.addWidget(view, 1)
+        ok = button("关闭", None, "primary", width=88)
+        ok.clicked.connect(dialog.accept)
+        layout.addWidget(ok)
+        dialog.exec()
+        dialog.deleteLater()

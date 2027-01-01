@@ -20,13 +20,16 @@ def main():
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FocusPick.Desktop")
         except Exception:
             pass
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QLibraryInfo, QTimer, QTranslator
     from PySide6.QtWidgets import QApplication
 
     from focuspick.style import setup
     from focuspick.window import MainWindow
 
     app = QApplication([sys.argv[0]])
+    translator = QTranslator(app)
+    if translator.load("qtbase_zh_CN", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(translator)
     setup(app)
     ui = MainWindow()
     args = sys.argv[1:]
