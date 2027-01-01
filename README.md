@@ -2,6 +2,12 @@
 
 **框一次，找出这组照片中同一处细节最清晰的一张。** 适合相同场景的连拍、对焦包围、镜头对焦测试。中文 Windows 桌面应用，照片在本机分析。
 
+**[下载 Windows x64 免安装版](https://github.com/yttt50/FocusPick/releases/latest)** · [校验下载文件](docs/download.md) · [反馈问题](https://github.com/yttt50/FocusPick/issues/new/choose) · [GPL 3.0](LICENSE)
+
+在最新版本的 Assets 中选择文件名以 `Windows-x64.zip` 结尾的压缩包，完整解压后双击 `FocusPick.exe`。无需安装 Python。GitHub 自动生成的 Source code 包供开发者使用。
+
+Windows 版未做代码签名，系统可能提示未知发布者。请核对下载来源和发布页上的 SHA-256，无需安装证书或关闭系统安全防护。
+
 ![选中左侧鸟眼后自动显示第一名和每张照片的实际选区](docs/screens/rank.jpg)
 
 ## 试一下
@@ -76,4 +82,8 @@ py -3.11 -m venv .venv
 
 [版本记录](CHANGELOG.md) · [实测方法与复核步骤](docs/validation.md) · [组件来源与许可](THIRD_PARTY.md)
 
-内置照片与截图中的照片来自 [Andy Morffew，Merops pair – Hungary](https://commons.wikimedia.org/wiki/File:Merops_pair_-_Hungary_%2854081123474%29.jpg)，采用 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 许可。对照片缩放并模拟不同区域的失焦，内置示例另加轻微位移。应用原创代码目前没有单独指定开源许可证。
+## 开源许可
+
+Copyright © 2027 yttt50。FocusPick 原创代码按 [GNU General Public License 第 3 版](LICENSE)（`GPL-3.0-only`）发布。可以按照该许可使用、修改和再分发。本程序不提供担保。此授权也覆盖仓库中 v1.0.0 和 v1.0.1 的原创代码，旧标签保留原始提交。
+
+内置照片与截图中的照片来自 [Andy Morffew，Merops pair – Hungary](https://commons.wikimedia.org/wiki/File:Merops_pair_-_Hungary_%2854081123474%29.jpg)，采用 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) 许可。对照片缩放并模拟不同区域的失焦，内置示例另加轻微位移。第三方组件保留各自的许可，获取源码和更换组件的方法见 [THIRD_PARTY.md](THIRD_PARTY.md)。
