@@ -21,6 +21,7 @@ metadata = VSVersionInfo(
             StringStruct("FileDescription", "焦选 · 局部清晰度选片"),
             StringStruct("InternalName", "FocusPick"),
             StringStruct("ProductName", "焦选 FocusPick"),
+            StringStruct("LegalCopyright", "Copyright (c) 2027 yttt50 · GPL-3.0-only"),
             StringStruct("OriginalFilename", "FocusPick.exe"),
             StringStruct("FileVersion", version),
             StringStruct("ProductVersion", version),

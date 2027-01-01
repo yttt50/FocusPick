@@ -27,6 +27,13 @@ tmp/
 .idea/
 .env
 .env.*
+*.pfx
+*.p12
+*.key
+*.pem
+*.cer
+*.crt
+*.pvk
 Thumbs.db
 Desktop.ini
 .DS_Store

@@ -38,6 +38,7 @@ def write_icon(path):
 def notices(path):
     sources = [
         ("FocusPick", ROOT / "THIRD_PARTY.md"),
+        ("FocusPick · GPL-3.0-only", ROOT / "LICENSE"),
         ("Python", Path(sys.base_prefix) / "LICENSE.txt"),
     ]
     for file in sorted((ROOT / "licenses").glob("*.txt")):

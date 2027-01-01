@@ -32,11 +32,12 @@ small {color: #AAB1BA; font-size: 12px;}
 <b>Ctrl+A</b> 比较全图　 <b>R</b> 精确选框　 <b>F5</b> 重新分析　 <b>Esc</b> 取消或返回<br>
 <b>C</b> 切换对比　 <b>1</b> 原始像素　 <b>0</b> 适应窗口　 <b>+ / −</b> 缩放<br>
 <b>右键拖动 / 空格拖动</b> 平移　 <b>Ctrl+S</b> 复制第一名　 <b>Ctrl+E</b> 导出 CSV</p>
-<h3>示例与组件</h3>
+<h3>开源许可与示例</h3>
+<p><small>焦选 FocusPick © 2027 yttt50。原创代码按 GNU GPL 第 3 版（GPL-3.0-only）授权，可按该许可修改和再分发。程序不提供担保。源码与构建方法见 https://github.com/yttt50/FocusPick 。</small></p>
 <p><small>示例原图 “Merops pair – Hungary” © Andy Morffew，CC BY 2.0。取自 Wikimedia Commons，同一原图在内存中模拟局部失焦和平移。<br>
 commons.wikimedia.org/wiki/File:Merops_pair_-_Hungary_(54081123474).jpg<br>
 creativecommons.org/licenses/by/2.0/</small></p>
-<p><small>本软件使用 Qt / PySide6、NumPy、OpenCV、Pillow、pi-heif 和 rawpy / LibRaw。点击下方「第三方许可」查看来源与许可。</small></p>
+<p><small>本软件使用 Qt / PySide6、NumPy、OpenCV、Pillow、pi-heif 和 rawpy / LibRaw。点击下方「开源与许可」查看源码获取方式和许可条款。</small></p>
 """
 
 
@@ -59,7 +60,7 @@ class Help(QDialog):
         self.body.setHtml(TEXT)
         layout.addWidget(self.body, 1)
         bottom = row()
-        self.license_button = button("第三方许可", None, "soft", width=110)
+        self.license_button = button("开源与许可", None, "soft", width=110)
         self.license_button.clicked.connect(self.licenses)
         bottom.addWidget(self.license_button)
         bottom.addStretch()
@@ -76,21 +77,19 @@ class Help(QDialog):
                 for p in (
                     root / "NOTICE.txt",
                     root / "build" / "generated" / "NOTICE.txt",
-                    root / "THIRD_PARTY.md",
                 )
                 if p.is_file()
             ),
             None,
         )
         dialog = QDialog(self)
-        dialog.setWindowTitle("第三方许可 · FocusPick")
+        dialog.setWindowTitle("开源与许可 · FocusPick")
         dialog.resize(self.size())
         layout = column(dialog, 12, (18, 18, 18, 18))
         view = QTextBrowser()
         view.setFont(font(13))
-        view.setPlainText(
-            path.read_text(encoding="utf-8") if path else "请参阅源码中的 THIRD_PARTY.md。"
-        )
+        files = [path] if path else [root / "THIRD_PARTY.md", root / "LICENSE"]
+        view.setPlainText("\n\n".join(p.read_text(encoding="utf-8") for p in files if p.is_file()))
         layout.addWidget(view, 1)
         ok = button("关闭", None, "primary", width=88)
         ok.clicked.connect(dialog.accept)

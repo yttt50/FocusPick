@@ -101,6 +101,8 @@ def check(app, ui, paths=()):
                 encoding="utf-8"
             )
             expect("Morffew" in notice and "GNU LESSER GENERAL PUBLIC LICENSE" in notice)
+            expect("GPL-3.0-only" in notice and "GNU GENERAL PUBLIC LICENSE" in notice)
+            expect("https://github.com/yttt50/FocusPick" in notice)
         coord = Coordinates(ui, ui.photo.surface.size, ui.photo.box, 16)
         expect(coord.ok.isEnabled() and coord.box() == ui.photo.box)
         coord.fields[0].setValue(coord.fields[0].maximum())
@@ -108,6 +110,7 @@ def check(app, ui, paths=()):
         coord.close()
         help_page = Help(ui)
         expect("MTF50" in help_page.body.toPlainText())
+        expect("GPL-3.0-only" in help_page.body.toPlainText())
         help_page.close()
         stage = 16
         with tempfile.TemporaryDirectory(prefix="FocusPick-") as folder:
