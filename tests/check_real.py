@@ -56,6 +56,9 @@ def run(folder, count, align=True, verbose=False):
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
+    passed = True
     for n in (2, 3):
         for aligned in (True, False):
-            run(folder, n, aligned, "--show" in sys.argv)
+            ok, total, skipped = run(folder, n, aligned, "--show" in sys.argv)
+            passed &= ok == total and skipped == 0
+    sys.exit(0 if passed else 1)

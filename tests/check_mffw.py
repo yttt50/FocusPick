@@ -57,5 +57,8 @@ def run(root, align, verbose=False):
 
 
 if __name__ == "__main__":
+    passed = True
     for auto in [True, False]:
-        run(Path(sys.argv[1]), auto, "--show" in sys.argv)
+        counts = run(Path(sys.argv[1]), auto, "--show" in sys.argv)
+        passed &= counts["wrong"] == 0 and counts["declined"] == 0
+    sys.exit(0 if passed else 1)
